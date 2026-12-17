@@ -18,6 +18,14 @@ import {
 import type { MnemoCartridgeSDK } from '../sdk/mnemo-sdk';
 import { SOURCES, type Source } from '../lib/sources';
 import type { ScanStats } from '../lib/shared';
+import {
+  clearScanCache,
+  deleteScanCacheKeys,
+  deleteScanCacheSource,
+  loadScanCache,
+  putScanCache,
+  type CachedScanEntry,
+} from '../lib/scanCache';
 
 /** One agent's current picture: what it holds, whether a pass is running, and
  *  why the last one came back empty. */
@@ -74,6 +82,26 @@ export function useAgentScan(
   const lastSweep = useRef(new Map<string, number>());
   const sessionCache = useRef(new Map<string, SessionState>());
   const docCache = useRef(new Map<string, DocState>());
+  const refusedCache = useRef(new Map<string, string>());
+  const cacheReady = useRef<Promise<void> | null>(null);
+
+  // Hydrate in-memory maps from IndexedDB once on mount so reopening Ariadne
+  // does not re-parse unchanged transcripts from scratch.
+  if (!cacheReady.current) {
+    cacheReady.current = loadScanCache().then((entries) => {
+      for (const entry of entries) {
+        if (seen.current.has(entry.key)) continue;
+        seen.current.set(entry.key, entry.print);
+        if (entry.kind === 'session' && entry.session) {
+          sessionCache.current.set(entry.key, entry.session);
+        } else if (entry.kind === 'doc' && entry.doc) {
+          docCache.current.set(entry.key, entry.doc);
+        } else if (entry.kind === 'refused' && entry.refusal) {
+          refusedCache.current.set(entry.key, entry.refusal);
+        }
+      }
+    });
+  }
 
   /**
    * Forget everything read for one agent.
@@ -87,11 +115,13 @@ export function useAgentScan(
     for (const k of [...seen.current.keys()]) if (k.startsWith(mine)) seen.current.delete(k);
     for (const k of [...sessionCache.current.keys()]) if (k.startsWith(mine)) sessionCache.current.delete(k);
     for (const k of [...docCache.current.keys()]) if (k.startsWith(mine)) docCache.current.delete(k);
+    for (const k of [...refusedCache.current.keys()]) if (k.startsWith(mine)) refusedCache.current.delete(k);
     activeBySource.current.delete(sourceId);
     lastSweep.current.delete(sourceId);
     // The rendered rows go with the caches. Both call sites did these two
     // things in a row, and a caller that did one and forgot the other would
     // paint an agent's old sessions under a folder that no longer holds them.
+    void deleteScanCacheSource(sourceId);
     setData(d => ({ ...d, [sourceId]: EMPTY }));
   }, []);
 
@@ -99,12 +129,15 @@ export function useAgentScan(
     seen.current.clear();
     sessionCache.current.clear();
     docCache.current.clear();
+    refusedCache.current.clear();
     activeBySource.current.clear();
     lastSweep.current.clear();
+    void clearScanCache();
     setData({});
   }, []);
 
   const scan = useCallback(async (source: Source, root: string) => {
+    await cacheReady.current;
     setData(d => ({ ...d, [source.id]: { ...(d[source.id] ?? EMPTY), busy: true, error: null } }));
     try {
       const now = Date.now();
@@ -122,33 +155,40 @@ export function useAgentScan(
       sessionFiles.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0));
       noteFiles.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0));
 
-      let readError: string | null = null;
-      let refused = 0;
-      const read = async (f: DirEntry): Promise<string | null> => {
+      const read = async (f: DirEntry): Promise<{ content: string; error: null } | { content: null; error: string }> => {
         const res = await sdk.invoke<{ success: boolean; content?: string; error?: string }>(
           'dialog.readFile', { filePath: f.path });
         if (!res?.success || typeof res.content !== 'string') {
           // Never swallow this. A silently skipped read looks exactly like an
           // empty folder, and that is how a host-side refusal (an extension
           // the bridge will not open, a file too large) stayed invisible.
-          if (!readError) readError = res?.error ?? 'read refused';
-          refused++;
-          console.warn(`[Ariadne] read refused for ${f.name}: ${readError}`);
-          return null;
+          const err = res?.error ?? 'read refused';
+          console.warn(`[Ariadne] read refused for ${f.name}: ${err}`);
+          return { content: null, error: err };
         }
-        return res.content;
+        return { content: res.content, error: null };
       };
 
       const key = (path: string) => `${source.id}|${path}`;
+      const toPersist: CachedScanEntry[] = [];
 
       let reads = 0;
       for (const f of sessionFiles) {
+        const k = key(f.path);
         const print = `${f.sizeBytes ?? 0}:${f.mtime ?? 0}`;
-        if (seen.current.get(key(f.path)) === print && sessionCache.current.has(key(f.path))) continue;
+        if (seen.current.get(k) === print) continue;
         if (reads >= MAX_SESSION_READS) break;
         reads++;
-        const content = await read(f);
-        if (content === null) continue;
+        const { content, error: readErr } = await read(f);
+        if (content === null) {
+          // Cache the refusal by fingerprint so oversized/unreadable files do
+          // not consume MAX_SESSION_READS on every pass and starve older sessions.
+          seen.current.set(k, print);
+          sessionCache.current.delete(k);
+          refusedCache.current.set(k, readErr);
+          toPersist.push({ key: k, print, kind: 'refused', refusal: readErr });
+          continue;
+        }
         const st = readSession(source.sessions, f.name, f.path, content, f.sizeBytes ?? 0, f.mtime);
         // A session with no title borrows the one-line summary of its task
         // note, which only harnesses that write a notes sidecar have. Asked of
@@ -174,18 +214,32 @@ export function useAgentScan(
             }
           }
         }
-        seen.current.set(key(f.path), print);
-        if (st) sessionCache.current.set(key(f.path), st);
+        seen.current.set(k, print);
+        refusedCache.current.delete(k);
+        if (st) {
+          sessionCache.current.set(k, st);
+          toPersist.push({ key: k, print, kind: 'session', session: st });
+        } else {
+          sessionCache.current.delete(k);
+          toPersist.push({ key: k, print, kind: 'empty' });
+        }
       }
 
       // Notes are small and few; reading all of them in one pass is cheap and
       // spares the user a list that fills in over several ticks.
       if (source.notes) {
         for (const f of noteFiles) {
+          const k = key(f.path);
           const print = `${f.sizeBytes ?? 0}:${f.mtime ?? 0}`;
-          if (seen.current.get(key(f.path)) === print && docCache.current.has(key(f.path))) continue;
-          const content = await read(f);
-          if (content === null) continue;
+          if (seen.current.get(k) === print) continue;
+          const { content, error: readErr } = await read(f);
+          if (content === null) {
+            seen.current.set(k, print);
+            docCache.current.delete(k);
+            refusedCache.current.set(k, readErr);
+            toPersist.push({ key: k, print, kind: 'refused', refusal: readErr });
+            continue;
+          }
           // The sidecar is best-effort: it carries the description, and a
           // document with none still belongs in the list.
           let sidecar: string | null = null;
@@ -194,9 +248,12 @@ export function useAgentScan(
               'dialog.readFile', { filePath: f.path + source.notes.sidecar.suffix });
             if (res?.success && typeof res.content === 'string') sidecar = res.content;
           }
-          seen.current.set(key(f.path), print);
-          docCache.current.set(key(f.path), readDoc(
-            source.notes, f.name, f.path, content, f.sizeBytes ?? 0, f.mtime ?? 0, sidecar));
+          const doc = readDoc(
+            source.notes, f.name, f.path, content, f.sizeBytes ?? 0, f.mtime ?? 0, sidecar);
+          seen.current.set(k, print);
+          refusedCache.current.delete(k);
+          docCache.current.set(k, doc);
+          toPersist.push({ key: k, print, kind: 'doc', doc });
         }
       }
 
@@ -205,6 +262,32 @@ export function useAgentScan(
       // and grow every five seconds; the cache is the full picture, and the
       // pass only refreshes part of it.
       const mine = `${source.id}|`;
+      if (sweep) {
+        const live = new Set<string>([
+          ...sessionFiles.map(f => key(f.path)),
+          ...noteFiles.map(f => key(f.path)),
+        ]);
+        const pruned: string[] = [];
+        for (const k of [...seen.current.keys()]) {
+          if (k.startsWith(mine) && !live.has(k)) {
+            seen.current.delete(k);
+            sessionCache.current.delete(k);
+            docCache.current.delete(k);
+            refusedCache.current.delete(k);
+            pruned.push(k);
+          }
+        }
+        if (pruned.length > 0) void deleteScanCacheKeys(pruned);
+      }
+      void putScanCache(toPersist);
+      let refused = 0;
+      let readError: string | null = null;
+      for (const [k, err] of refusedCache.current.entries()) {
+        if (!k.startsWith(mine)) continue;
+        refused++;
+        if (!readError) readError = err;
+      }
+
       const sessions = [...sessionCache.current.entries()]
         .filter(([k]) => k.startsWith(mine))
         .map(([, v]) => v)
@@ -262,9 +345,15 @@ export function useAgentScan(
 
   /** One file, across every agent, so a hand edit is re-read on the next pass. */
   const dropCached = useCallback((path: string) => {
+    const dropped: string[] = [];
     for (const k of [...seen.current.keys()]) {
-      if (k.endsWith(`|${path}`)) seen.current.delete(k);
+      if (k.endsWith(`|${path}`)) {
+        seen.current.delete(k);
+        refusedCache.current.delete(k);
+        dropped.push(k);
+      }
     }
+    if (dropped.length > 0) void deleteScanCacheKeys(dropped);
   }, []);
 
   return { data, forgetSource, forgetEverything, dropCached };

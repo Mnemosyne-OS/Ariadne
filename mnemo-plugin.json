@@ -1,18 +1,10 @@
 {
   "name": "@mnemosyne-plugins/ariadne",
   "displayName": "Ariadne",
-  "version": "0.9.2",
-  "keywords": [
-    "transcript",
-    "sessions",
-    "coding",
-    "antigravity",
-    "cursor",
-    "drafts",
-    "collisions",
-    "branch"
-  ],
+  "version": "0.9.3",
+  "keywords": ["transcript", "sessions", "coding", "antigravity", "cursor", "drafts", "collisions", "branch"],
   "category": "System",
+  "categories": ["Development"],
   "icon": "public/icon.svg",
   "description": "Follow what your coding agents are doing, and keep the drafts worth keeping. Ariadne reads the session transcripts and memory notes your agents already write on this machine, lists every file they produced, including the ones written through a shell, and lets you send any of them into a vault you choose: one file, the conversations you pick, or a keep rule you set yourself and can revoke. It warns you when two sessions are live on the same branch, and can write a first-person summary of a session from your own messages. Nothing is read until you pick the folder, and nothing reaches memory without a press.",
   "permissions": [
@@ -28,7 +20,7 @@
   "updateStrategy": "git",
   "repository": "https://github.com/Mnemosyne-OS/Ariadne",
   "entrypoints": {
-    "renderer": "index.html"
+    "renderer": "http://localhost:5212/index.html"
   },
   "widgets": [
     {
@@ -40,6 +32,7 @@
       "defaultHeight": 760
     }
   ],
+
   "agentGuide": [
     "Name an agent, a session, a note or a file the way the person says it (« Claude Code », « la session carte neurale », « la note roadmap », « le fichier readme »): Ariadne finds it by its words, a path or an id still works. Several matches are refused with their names (AMBIGUOUS): pick one and call again; a name followed by a path in parentheses can be passed back as it is.",
     "To look at something: openAgent for an agent's dashboard, showHub for the list of agents, openSession (no session = the last one seen), openNote, openFile, showTab for sessions or notes, stepPanel to go back in the side panel, closePanel to close it, showSettings for the gear.",
@@ -303,5 +296,6 @@
       "vuelve a la lista de agentes",
       "cierra el panel"
     ]
-  }
+  },
+  "network": []
 }

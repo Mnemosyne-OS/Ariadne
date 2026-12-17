@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentActionsFromManifest } from '../../../infinity-edition/src/main/plugins/cartridgeAgentActions';
+import { agentActionsFromManifest } from '../../../infinity-edition/src/shared/plugins/cartridgeAgentActions';
 import { LIST_LIMITS, TABS } from './ariadneAgent';
 
 const root = join(__dirname, '..', '..');

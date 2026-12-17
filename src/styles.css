@@ -68,7 +68,7 @@ h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
 
 .tabs { display: flex; gap: 4px; flex-shrink: 0; }
 .tabs button { background: transparent; border: 1px solid transparent; }
-.tabs button.on { background: var(--bg-panel, #16161a); border-color: var(--border-subtle, #2a2a31); }
+.tabs button.on { background: var(--bg-surface-hover, #16161a); border-color: var(--border-subtle, #2a2a31); }
 
 .bar {
   display: flex;
@@ -80,7 +80,7 @@ h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
 .bar .count { font-size: 12px; color: var(--text-muted, #a7a7b0); font-variant-numeric: tabular-nums; margin-left: auto; }
 
 button {
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   color: var(--text-primary, #f5f0e8);
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 6px;
@@ -93,7 +93,7 @@ button:hover:not(:disabled) { border-color: var(--accent, #6f8cff); }
 button:disabled { opacity: 0.5; cursor: default; }
 
 input[type='text'], input.search {
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   color: var(--text-primary, #f5f0e8);
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 6px;
@@ -106,7 +106,7 @@ input[type='text'], input.search {
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 8px;
   padding: 18px 20px;
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   max-width: 560px;
 }
 
@@ -158,8 +158,8 @@ td {
 }
 
 tbody tr { cursor: pointer; }
-tbody tr:hover td { background: var(--bg-panel, #16161a); }
-tr.open td { background: var(--bg-panel, #16161a); }
+tbody tr:hover td { background: var(--bg-surface-hover, #16161a); }
+tr.open td { background: var(--bg-surface-hover, #16161a); }
 
 .num { text-align: right; padding-right: 16px; font-variant-numeric: tabular-nums; }
 .ago { font-variant-numeric: tabular-nums; color: var(--text-muted, #a7a7b0); }
@@ -175,13 +175,20 @@ tr.fresh .ago { color: var(--accent, #6f8cff); font-weight: 600; }
 .empty .hint { color: var(--text-primary, #f5f0e8); }
 .empty .path code { font-size: 12px; word-break: break-all; }
 
+/* Grounds in a window (2026-11-12): the host sends <html>'s opaque --bg-panel
+   and --bg-void, never the in-window washes, so a card or a button painted
+   with them is a black block under the Glass theme. Cards and controls use
+   --bg-surface, a hover or chosen state --bg-surface-hover, a recessed box a
+   veil of --bg-void. Only what is raised over content (the drawer, a select)
+   keeps the opaque --bg-panel. */
+
 /* ── detail panel ─────────────────────────────────────────────────────────── */
 
 .detail {
   margin-top: 20px;
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 8px;
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   padding: 16px 18px;
 }
 
@@ -217,7 +224,7 @@ tr.fresh .ago { color: var(--accent, #6f8cff); font-weight: 600; }
   cursor: pointer;
 }
 
-.notes li:hover { background: var(--bg-panel, #16161a); }
+.notes li:hover { background: var(--bg-surface-hover, #16161a); }
 .note-head { display: flex; align-items: baseline; gap: 10px; }
 .note-head strong { font-size: 13px; }
 .note-head .muted { font-size: 11px; }
@@ -293,7 +300,7 @@ tr.fresh .ago { color: var(--accent, #6f8cff); font-weight: 600; }
   align-items: center;
   border-style: solid;
   border-color: var(--border-subtle, #2a2a31);
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
 }
 
 .far-card.on { border-color: var(--accent, #6f8cff); }
@@ -339,7 +346,7 @@ h2 {
   flex: 1;
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 8px;
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   padding: 12px 16px;
 }
 
@@ -682,7 +689,7 @@ table.runs .what { color: var(--text-primary, #f5f0e8); }
   text-align: left;
   padding: 16px 18px;
   border-radius: 10px;
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   border: 1px solid var(--border-subtle, #2a2a31);
   display: flex;
   flex-direction: column;
@@ -728,7 +735,7 @@ table.runs .what { color: var(--text-primary, #f5f0e8); }
   margin-bottom: 8px;
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 8px;
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface, #16161a);
   cursor: pointer;
 }
 
@@ -779,7 +786,7 @@ table.runs .what { color: var(--text-primary, #f5f0e8); }
 }
 
 .filters button.on {
-  background: var(--bg-panel, #16161a);
+  background: var(--bg-surface-hover, #16161a);
   border-color: var(--border-subtle, #2a2a31);
   color: var(--text-primary, #f5f0e8);
 }
@@ -846,7 +853,7 @@ button.link:hover { color: var(--accent, #6f8cff); }
   padding: 12px;
   max-height: 420px;
   overflow: auto;
-  background: var(--bg-void, #0a0a0c);
+  background: color-mix(in srgb, var(--bg-void, #0a0a0c) 45%, transparent);
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -863,7 +870,7 @@ button.link:hover { color: var(--accent, #6f8cff); }
   padding: 12px;
   max-height: 420px;
   overflow: auto;
-  background: var(--bg-void, #0a0a0c);
+  background: color-mix(in srgb, var(--bg-void, #0a0a0c) 45%, transparent);
   border: 1px solid var(--border-subtle, #2a2a31);
   border-radius: 6px;
 }
@@ -949,7 +956,7 @@ button.primary { border-color: var(--accent, #6f8cff); color: var(--accent, #6f8
   min-height: 340px;
   resize: vertical;
   padding: 12px;
-  background: var(--bg-void, #0a0a0c);
+  background: color-mix(in srgb, var(--bg-void, #0a0a0c) 45%, transparent);
   color: var(--text-primary, #f5f0e8);
   border: 1px solid var(--accent, #6f8cff);
   border-radius: 6px;
@@ -1188,7 +1195,7 @@ div.docs-count { cursor: default; }
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: var(--bg-void, #0a0a0c);
+  background: color-mix(in srgb, var(--bg-void, #0a0a0c) 45%, transparent);
   border: 1px solid var(--border-subtle, #2a2a31);
   box-sizing: border-box;
 }
